@@ -1,3 +1,6 @@
+//// Main module of the `aqueduct` library. Contains all of the type definitions and public functions for operating on them.
+//// 
+
 import gleam/list
 import gleam/option.{type Option, None, Some}
 
@@ -129,8 +132,7 @@ fn repeat_loop(repeat: Stream(a), acc: Stream(a)) -> Stream(a) {
 /// Consume the provided `Stream` and collect all of the values into a `List`.
 /// 
 /// ## Note
-/// As this function attempts to eagerly evaluate all of the elements until it encounters
-/// the `Done` next step, if called on an infinite `Stream`, it will never terminate.
+/// As this function attempts to eagerly evaluate all of the elements until it encounters the `Done` next step, if called on an infinite `Stream`, it will never terminate.
 /// 
 pub fn to_list(stream: Stream(a)) -> List(a) {
   to_list_loop(stream, [])
@@ -145,20 +147,16 @@ fn to_list_loop(stream: Stream(a), acc: List(a)) -> List(a) {
 
 /// Consume the provided `Stream` and collect `count` number of values into a `List`.
 /// 
-/// Since this function has a built in limit, as long as all of the elements in the
-/// `Stream` can be evaluated and terminate, it will also terminate, even if the
-/// `Stream` is infinite.
+/// Since this function has a built in limit, as long as all of the elements in the `Stream` can be evaluated and terminate, it will also terminate, even if the `Stream` is infinite.
 /// 
-/// Basically, using this function protects you against the infinite length of the `Stream`,
-/// but cannot protect you against potentially infinite requirements of the internal
-/// function of the `Stream`.
+/// Basically, using this function protects you against the infinite length of the `Stream`, but cannot protect you against potentially infinite requirements of the internal function of the `Stream`.
 /// 
-/// Such a `Stream` would be created by something like this:
+/// Such a `Stream` with infinite requirements of the internal function would be created by something like this:
 /// ```gleam
 /// aqueduct.from_iterator(fn(num) { num + 2 }, 1)
 /// |> aqueduct.filter(fn(num) { num % 2 == 0 })
 /// ```
-/// This creates a `Stream` that emits odd numbers, while filtering all non-even numbers out. Trying to call [`next`](aqueduct.html#next) on this `Stream` would never terminate, and since this function uses `next` internally, it too would never terminate.
+/// This creates a `Stream` that emits odd numbers, while filtering all non-even numbers out. Trying to call [`next`](aqueduct.html#next) on this `Stream` would never terminate (as the [`filter`](aqueduct.html#filter) function would recursively call itself to get the next element ad infinitum), and since this function uses `next` internally, it too would never terminate.
 /// 
 pub fn take(stream: Stream(a), count: Int) -> List(a) {
   take_loop(stream, count, [])
@@ -173,12 +171,10 @@ fn take_loop(stream: Stream(a), count: Int, acc: List(a)) -> List(a) {
   }
 }
 
-/// Consume all of the elements of a `Stream` and fold them into a single value,
-/// using the provided function and initial accumulator.
+/// Consume all of the elements of a `Stream` and fold them into a single value, using the provided function and initial accumulator.
 /// 
 /// ## Note
-/// Since this function tries to collect all of the elements of the input `Stream`,
-/// if the `Stream` is infinite, then it will never terminate.
+/// Since this function tries to collect all of the elements of the input `Stream`, if the `Stream` is infinite, then it will never terminate.
 /// 
 pub fn foldl(stream: Stream(a), fun: fn(a, b) -> b, acc: b) -> b {
   case next(stream) {
@@ -187,21 +183,15 @@ pub fn foldl(stream: Stream(a), fun: fn(a, b) -> b, acc: b) -> b {
   }
 }
 
-/// Consume all of the elements of a `Stream` and join them into a single value,
-/// using the provided function.
+/// Consume all of the elements of a `Stream` and join them into a single value, using the provided function.
 /// 
-/// If the stream is empty, return `Error(Nil)`, and if there's only a single value, return that.
-/// Only if there are two or more elements is the function called.
+/// If the stream is empty, return `Error(Nil)`, and if there's only a single value, return that. Only if there are two or more elements is the function called.
 /// 
-/// I made this function to imitate the output of the `string.join` function, but since unlike
-/// `String`s, this function works for an arbitrary element, I can't just return an empty string
-/// like `string.join` does. So, under the hood, this function just gets the next step of the
-/// `Stream` once, and then just calls [`foldl`](stream.html#foldl), with the initial accumulator
-/// being the first element of the `Stream`.
+/// ## Use case
+/// I made this function to imitate the output of the `string.join` function, but since unlike `String`s, this function works for an arbitrary element, I can't just return an empty string like `string.join` does. So, under the hood, this function just gets the next step of the `Stream` once, and then just calls [`foldl`](aqueduct.html#foldl), with the initial accumulator being the first element of the `Stream`.
 /// 
 /// ## Note
-/// Since this function tries to collect all of the elements of the input `Stream`,
-/// if the `Stream` is infinite, then it will never terminate.
+/// Since this function tries to collect all of the elements of the input `Stream`, if the `Stream` is infinite, then it will never terminate.
 /// 
 pub fn join(stream: Stream(a), fun: fn(a, a) -> a) -> Result(a, Nil) {
   case next(stream) {
@@ -210,27 +200,16 @@ pub fn join(stream: Stream(a), fun: fn(a, a) -> a) -> Result(a, Nil) {
   }
 }
 
-/// Collect the values inside of the `Stream` into the List until an element evaluates
-/// `True` when passed into the `stop` argument.
+/// Collect the values inside of the `Stream` into the List until an element evaluates `True` when passed into the `stop` argument.
 /// 
-/// When an element evaluates `True`, the function ends, and returns the List containing
-/// all of the previous elements **without** that one, and the `Stream` which **does**
-/// contain that element.
+/// When an element evaluates `True`, the function ends, and returns the List containing all of the previous elements **without** that one, and the `Stream` which **does** contain that element.
 /// 
 /// ## Note
-/// This is done by recursively traversing the `Stream` output until we encounter an element
-/// that evaluates to `True` when passed to the `stop` function, and then prepending that
-/// element to the `Stream`.
+/// This is done by recursively traversing the `Stream` output until we encounter an element that evaluates to `True` when passed to the `stop` function, and then prepending that element to the `Stream`.
 /// 
-/// As such, if your `Stream` is created from a function that executes some side-effect to
-/// obtain the next value, if you use this function, the very next iteration of this `Stream`
-/// will not execute that operation, since it has the output of that function stored inside
-/// of it.
+/// As such, if your `Stream` is created from a function that executes some side-effect to obtain the next value, if you use this function, the very next iteration of this `Stream` will not execute that operation, since it has the output of that function stored inside of it.
 /// 
-/// The simplest example is if you had a `Stream` that returned the system time whenever
-/// you called it. Then, if you for some reason used this function, the very next element
-/// you'd get from this `Stream` would be the time in the past, when the function was
-/// evaluated inside of this function.
+/// The simplest example is if you had a `Stream` that returned the system time whenever you called it. Then, if you for some reason used this function, the very next element you'd get from this `Stream` would be the time in the past, when the function was evaluated inside of this function.
 /// 
 pub fn collect_until(
   stream: Stream(a),
@@ -257,8 +236,7 @@ fn collect_until_loop(
 /// Get the next value from the `Stream`.
 /// 
 /// ## Note
-/// If the `Stream` was constructed from a function, that function is called to produce that value,
-/// so if that function never terminates, then the [`next`](aqueduct.html#next) function will also never terminate.
+/// If the `Stream` was constructed from a function, that function is called to produce that value, so if that function never terminates, then the [`next`](aqueduct.html#next) function will also never terminate.
 /// 
 pub fn next(stream: Stream(a)) -> Step(a) {
   let Stream(step) = stream
@@ -269,12 +247,10 @@ pub fn next(stream: Stream(a)) -> Step(a) {
 
 /// Drop `count` elements from the beginning of the `Stream`.
 /// 
-/// If there are no elements left (the [`next`](aqueduct.html#next) function returned `Done`),
-/// an empty `Stream` is returned.
+/// If there are no elements left (the [`next`](aqueduct.html#next) function returned `Done`), an empty `Stream` is returned.
 /// 
 ///  ## Note
-/// Since this function tries to collect all of the elements of the input `Stream`,
-/// if the `Stream` is infinite, then it will never terminate.
+/// Since this function tries to collect all of the elements of the input `Stream`, if the `Stream` is infinite, then it will never terminate.
 /// 
 pub fn drop(stream: Stream(a), count: Int) -> Stream(a) {
   case count {
@@ -290,10 +266,9 @@ pub fn drop(stream: Stream(a), count: Int) -> Stream(a) {
 
 /// Transform the provided `Stream` using the given function.
 /// 
-/// This is done lazily - a new `Stream` is constructed, whose internal function just
-/// gets the next [`Step`](aqueduct.html#Step) from the old `Stream`, transforms the provided value using the
-/// function, and constructs a new `Stream` by calling itself on the one that was
-/// returned inside of the [`Step`](aqueduct.html#Step) type.
+/// This is done lazily - a new `Stream` is constructed, whose internal function just gets the next [`Step`](aqueduct.html#Step) from the old `Stream`, transforms the provided value using the function, and constructs a new `Stream` by calling itself on the one that was returned inside of the [`Step`](aqueduct.html#Step) type.
+/// 
+/// As such, it is safe to use with infinite `Stream`s, since each step from the input `Stream` that is called (importantly **that terminated** already) is guaranteed to return in finite time... as long as the `map` function provided takes finite time.
 /// 
 pub fn map(stream: Stream(a), fun: fn(a) -> b) -> Stream(b) {
   Stream(fn() {
@@ -306,13 +281,9 @@ pub fn map(stream: Stream(a), fun: fn(a) -> b) -> Stream(b) {
 
 /// Combines two `Stream`s into another using the given function.
 /// 
-/// This is done lazily - a new `Stream` is constructed, whose internal function just
-/// gets the next [`Step`](aqueduct.html#Step) from the old `Stream`s, and if both return a `Next` variant,
-/// return a `Next` step by calling itself recursively on the new streams and call the
-/// function on the two values.
+/// This is done lazily - a new `Stream` is constructed, whose internal function just gets the next [`Step`](aqueduct.html#Step) from the old `Stream`s, and if both return a `Next` variant, return a `Next` step by calling itself recursively on the new streams and call the function on the two values.
 /// 
-/// Thus, if either of the `Stream`s end, the resulting `Stream` ends - in short, the
-/// length of the resulting `Stream` is the minimum of the length of the two input `Stream`s.
+/// Thus, if either of the `Stream`s end, the resulting `Stream` ends - in short, the length of the resulting `Stream` is the minimum of the length of the two input `Stream`s.
 /// 
 pub fn map2(
   first: Stream(a),
@@ -331,18 +302,15 @@ pub fn map2(
 /// Transform a `Stream` to only retain values that match the predicate.
 /// 
 /// ## Note
-/// This function works by creating a new `Stream`, which for every element that is
-/// requested, requests an element from the provided `Stream`.
+/// This function works by creating a new `Stream`, which for every element that is requested, requests an element from the provided `Stream`.
 /// 
 /// If the returned element passes the function, then it stops there and returns itself;
 /// 
 /// If it does not, then it recursively calls itself until the element passes.
 /// 
-/// As such, if a `Stream` created using this function were to be based on an infinite
-/// `Stream` and the values that pass were extremely rare, then calling [`next`](aqueduct.html#next) on such
-/// a `Stream` would take a long time.
-/// Furthermore, if no elements in the input infinite `Stream` were to pass the predicate,
-/// then calling [`next`](aqueduct.html#next) on such a `Stream` will never return.
+/// As such, if a `Stream` created using this function were to be based on an infinite `Stream` and the values that pass were extremely rare, then calling [`next`](aqueduct.html#next) on such a `Stream` would take a long time.
+/// 
+/// Furthermore, if no elements in the input infinite `Stream` were to pass the predicate, then calling [`next`](aqueduct.html#next) on such a `Stream` will never return.
 /// 
 pub fn filter(stream: Stream(a), predicate: fn(a) -> Bool) -> Stream(a) {
   Stream(fn() {
@@ -358,24 +326,20 @@ pub fn filter(stream: Stream(a), predicate: fn(a) -> Bool) -> Stream(a) {
   })
 }
 
-/// Transform a `Stream` to only retain values that are returned in an `Ok` variant of the
-/// `Result` monad.
+/// Transform a `Stream` to only retain values that are returned in an `Ok` variant of the `Result` type.
 /// 
 /// Basically equivalent to the composition of [`filter`](aqueduct.html#filter) and [`map`](aqueduct.html#map), just a bit more optimized.
 /// 
 /// ## Note
-/// This function works by creating a new `Stream`, which for every element that is
-/// requested, requests an element from the provided `Stream`.
+/// This function works by creating a new `Stream`, which for every element that is requested, requests an element from the provided `Stream`.
 /// 
 /// If the returned element passes the function, then it stops there and returns itself;
 /// 
 /// If it does not, then it recursively calls itself until the element passes.
 /// 
-/// As such, if a `Stream` created using this function were to be based on an infinite
-/// `Stream` and the values that pass were extremely rare, then calling [`next`](aqueduct.html#next) on such
-/// a `Stream` would take a long time.
-/// Furthermore, if no elements in the input infinite `Stream` were to pass the predicate,
-/// then calling [`next`](aqueduct.html#next) on such a `Stream` will never return.
+/// As such, if a `Stream` created using this function were to be based on an infinite `Stream` and the values that pass were extremely rare, then calling [`next`](aqueduct.html#next) on such a `Stream` would take a long time.
+/// 
+/// Furthermore, if no elements in the input infinite `Stream` were to pass the predicate, then calling [`next`](aqueduct.html#next) on such a `Stream` will never return.
 /// 
 pub fn filter_map(
   stream: Stream(a),
@@ -396,11 +360,10 @@ pub fn filter_map(
 
 /// Consume the provided `Stream` and execute a function on each element, eagerly consuming them.
 /// 
-/// Use to execute side-effects based on the values in the `Stream` using functions that
-/// cannot fail, when you don't care about the consumed values on their own afterwards.
+/// Use to execute side-effects based on the values in the `Stream` using functions that cannot fail, when you don't care about the consumed values on their own afterwards.
 /// 
 /// ## Note
-/// If the provided `Stream` is infinite, this function will never return.
+/// If the provided `Stream` is infinite, this function will never return, and constantly execute side effects on successive elements emitted by the `Stream`.
 /// 
 pub fn each(stream: Stream(a), evaluate fun: fn(a) -> Nil) -> Nil {
   case next(stream) {
@@ -412,7 +375,7 @@ pub fn each(stream: Stream(a), evaluate fun: fn(a) -> Nil) -> Nil {
   }
 }
 
-/// Add the provided element to the *start* of the Stream - it will be the next element shown.
+/// Add the provided element to the **start** of the Stream - it will be the next element shown.
 /// 
 /// Useful when the `Stream` you made is not 'pure' - ie, it executes some side effect in order to obtain the next element. In such a case, it's not guaranteed that after calling [`next`](aqueduct.html#next) on such a `Stream`, and then returning to using the original value would behave the same as expected.
 /// 
@@ -422,8 +385,7 @@ pub fn prepend(stream: Stream(a), element: a) -> Stream(a) {
   Stream(fn() { Next(stream, element) })
 }
 
-/// If the provided element is `Some`, add the provided element to the *start* of the Stream
-/// (ie, it will be the next element shown).
+/// If the provided element is `Some`, add it to the **start** of the Stream - it will be the next element shown.
 /// 
 /// Otherwise, return the `Stream` unchanged.
 /// 
@@ -434,12 +396,12 @@ pub fn maybe_prepend(stream: Stream(a), maybe_element: Option(a)) -> Stream(a) {
   }
 }
 
-/// Add the provided element to the *end* of the Stream - it will be the last element shown.
+/// Add the provided element to the **end** of the Stream - it will be the last element shown.
 /// 
 /// ## Note
-/// If the stream is infinite, this element will never be returned, since this function only
-/// waits until the stream returns `Done`, and then replaces that `Done` with `Next(empty(),
-/// element)`. So if the `Stream` never returns done, that element will never be returned.
+/// If the stream is infinite, this element will never be returned, since this function only waits until the stream returns `Done`, and then replaces that `Done` with `Next(empty(), element)`.
+/// 
+/// So if the `Stream` never returns `Done`, that element will never be returned.
 /// 
 pub fn append(stream: Stream(a), element: a) -> Stream(a) {
   Stream(fn() {
@@ -450,14 +412,12 @@ pub fn append(stream: Stream(a), element: a) -> Stream(a) {
   })
 }
 
-/// If the provided element is `Some`, add the provided element to the *end* of the Stream - it will be the last element shown.
+/// If the provided element is `Some`, it to the **end** of the Stream - it will be the last element shown.
 /// 
 /// Otherwise, return the `Stream` unchanged.
 /// 
 /// ## Note
-/// If the stream is infinite, this element will never be returned, since this function only
-/// waits until the stream returns `Done`, and then replaces that `Done` with `Next(empty(),
-/// element)`. So if the `Stream` never returns done, that element will never be returned.
+/// If the stream is infinite, this element will never be returned, since this function only waits until the stream returns `Done`, and then replaces that `Done` with `Next(empty(), element)`. So if the `Stream` never returns done, that element will never be returned.
 /// 
 pub fn maybe_append(stream: Stream(a), maybe_element: Option(a)) -> Stream(a) {
   case maybe_element {
@@ -482,10 +442,8 @@ pub fn concat(first: Stream(a), second: Stream(a)) -> Stream(a) {
 
 /// Helper function to both *prepend* and *append* the provided element to the `Stream`.
 /// 
-/// It does this by first calling the [`prepend`](aqueduct.html#prepend) function, then the [`append`](aqueduct.html#append) function.
+/// It is basically equivalent to first calling the [`append`](aqueduct.html#append) function, then the [`prepend`](aqueduct.html#prepend) function.
 /// 
 pub fn wrap(stream: Stream(a), in element: a) -> Stream(a) {
-  stream
-  |> prepend(element)
-  |> append(element)
+  Stream(fn() { Next(append(stream, element), element) })
 }
